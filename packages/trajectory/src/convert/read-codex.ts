@@ -16,6 +16,8 @@ interface RolloutLine {
   ends?: boolean;
   /** A turn starts here. */
   turn?: boolean;
+  /** A stop can follow a separate message about the interruption. */
+  aborted?: boolean;
   /** The turns it takes back. */
   undo?: number;
   /** Where the history above it is. */
@@ -69,7 +71,7 @@ function lineOf(text: string): RolloutLine | undefined {
       case "task_complete":
       case "turn_complete":
       case "turn_aborted":
-        return { time, ends: true };
+        return { time, ends: true, aborted: p.type === "turn_aborted" };
       case "thread_rolled_back":
         return { time, ends: true, undo: Number(p.num_turns) || 0 };
       case "error":
@@ -125,13 +127,16 @@ function lineOf(text: string): RolloutLine | undefined {
 
 type Read = LogEntry & { id: string; line: RolloutLine };
 
-/** The lines that tell of a script which isn't among them; `reads`: from the last up. */
+/** The lines that tell of an answer or script above the page; `reads`: from the last up. */
 function strays(reads: readonly Read[]): Read[] {
   const scripts = new Map<string, { start: number; end?: number }>();
   /** The script of each cell, and the cell each call waits for. */
   const cells = new Map<string, string>();
   const waits = new Map<string, string>();
+  let canStopAbove = true;
   return reads.toReversed().filter(({ line }) => {
+    if (line.turn || line.kind === "answer") canStopAbove = false;
+    if (line.aborted) return canStopAbove;
     const { time, ran, output } = line;
     if (line.script) scripts.set(line.script, { start: time });
     if (line.waits) waits.set(line.waits.call, line.waits.cell);

@@ -214,6 +214,15 @@ describe("readMessages on a Codex rollout", () => {
     expect(messages[1]!.model).toBe("gpt-6");
   });
 
+  it("keeps a stop with its answer across a compaction", () => {
+    const lines = [
+      says("a1", "assistant", "Starting"),
+      line("compacted", { message: "So far" }),
+      event("turn_aborted"),
+    ];
+    expect(inPages(lines, 1)[0]!.status).toBe("interrupted");
+  });
+
   it("ends a page at the tip it is given", () => {
     const page = (tip: string) =>
       readMessages(format, entriesOf(LOG).toReversed(), { count: 9, tip });
