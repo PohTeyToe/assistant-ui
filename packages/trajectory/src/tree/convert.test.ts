@@ -54,6 +54,31 @@ const callsOf = (tree: TrajectoryNode | undefined) =>
   );
 
 describe("toTree", () => {
+  it("shows a system error or compaction when the step has no text", () => {
+    const tree = toTree(
+      doc([
+        { source: "system", content: [], error: { message: "Offline" } },
+        { source: "system", compaction: { boundary: "replace" } },
+        { source: "system", compaction: { summary: "Keep the pear." } },
+        {
+          source: "system",
+          content: [{ type: "text", text: "Existing notice" }],
+          error: { message: "Other" },
+        },
+      ]),
+    );
+    expect(
+      stepsOf(tree).map((step) =>
+        step.children.map((c) => c.type === "root" && textOf(c)),
+      ),
+    ).toEqual([
+      ["Offline"],
+      ["Context compacted"],
+      ["Keep the pear."],
+      ["Existing notice"],
+    ]);
+  });
+
   it("folds a later notification onto its call and keeps a pointer row in its step", () => {
     const tree = toTree(
       doc([

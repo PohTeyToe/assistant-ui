@@ -99,6 +99,12 @@ export function stepToTree(
     }
   } else if (step.source === "system") {
     const text = said(step);
+    if (!text) {
+      const detail =
+        step.error?.message ||
+        (step.compaction && (step.compaction.summary || "Context compacted"));
+      if (detail) children.push(part(plainOf(detail), { part: "system" }));
+    }
     for (const segment of text ? segmentsOf(text) : []) {
       if (typeof segment === "string") {
         const tag = /^\s*<([A-Za-z][\w:-]*)/.exec(segment)?.[1];
