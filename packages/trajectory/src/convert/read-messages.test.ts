@@ -433,6 +433,19 @@ describe("readMessages", () => {
     expect(messages[3]!.children[0]).not.toHaveProperty("bytes");
   });
 
+  it("keeps an emoji whole at the end of a preview", () => {
+    const prefix = "a".repeat(1_998);
+    const { messages } = read([
+      user("u1", null, "Begin"),
+      answer("a1", "u1", "m1", call("c1"), "tool_use"),
+      result("r1", "a1", "c1", prefix + "🇯🇵"),
+    ]);
+    expect(messages[1]!.children[0]).toMatchObject({
+      preview: prefix,
+      bytes: 2_006,
+    });
+  });
+
   it.each([101, 3_000, 20_000])("reads values nested %i deep", (depth) => {
     // written as text: an engine's own JSON.stringify can fail on it
     const deep = `${'{"a":'.repeat(depth)}1${"}".repeat(depth)}`;

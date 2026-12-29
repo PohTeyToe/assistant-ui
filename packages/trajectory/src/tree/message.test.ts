@@ -290,6 +290,17 @@ describe("a message larger than it may be", () => {
     }
   });
 
+  it.each(["🇯🇵", "👩‍💻", "👍🏽"])("keeps %s whole at a cut", async (emoji) => {
+    const prefix = "a".repeat(1_998);
+    const text = prefix + emoji + "b".repeat(8_000);
+    for (const tree of await both(says(text), 3_500)) {
+      expect(wordsOf(tree.children[0])).toBe(prefix);
+      expect((tree.children[0] as Part).data.bytes).toBe(
+        new TextEncoder().encode(text).length,
+      );
+    }
+  });
+
   it("says how large what it cut was", async () => {
     for (const tree of await both(says(long)))
       expect((tree.children[0] as Part).data.bytes).toBe(long.length);

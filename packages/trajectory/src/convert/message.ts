@@ -73,11 +73,18 @@ const INPUT_STRING = 16_000;
 
 export const bytesOf = (text: string) => new TextEncoder().encode(text).length;
 
-/** The first `max` UTF-16 code units, never half a surrogate pair. */
-export const head = (text: string, max: number) =>
-  text.length <= max
-    ? text
-    : text.slice(0, /[\uD800-\uDBFF]/.test(text[max - 1]!) ? max - 1 : max);
+let graphemes: Intl.Segmenter | undefined;
+
+export function head(text: string, max: number) {
+  if (text.length <= max) return text;
+  if (typeof Intl.Segmenter === "function") {
+    graphemes ??= new Intl.Segmenter();
+    // Include the next code point so a cut inside an emoji backs up to its start.
+    const boundary = graphemes.segment(text.slice(0, max + 2)).containing(max);
+    return text.slice(0, boundary?.index ?? max);
+  }
+  return text.slice(0, /[\uD800-\uDBFF]/.test(text[max - 1]!) ? max - 1 : max);
+}
 
 function callOf(action: Action, isRunning: boolean): MessageCall {
   const args = action.arguments ?? {};
