@@ -292,6 +292,15 @@ describe("readT3CodeMessages", () => {
     expect(whole).toMatchObject({ bytes: 1 });
   });
 
+  it("gives no size for a preview with no saved output path", () => {
+    const { messages } = read([
+      shell(1, { output: "pear", savedOutputPath: null }),
+    ]);
+    const preview = messages[0]!.children[0];
+    expect(preview).toMatchObject({ preview: "pear" });
+    expect(preview).not.toHaveProperty("bytes");
+  });
+
   it("is empty for a thread without items, and refuses an empty page", () => {
     expect(read([])).toEqual({ messages: [], above: undefined });
     expect(() => read(THREAD, { count: 0 })).toThrow(

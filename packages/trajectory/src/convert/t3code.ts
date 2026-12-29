@@ -365,9 +365,14 @@ function request(item: Json, answered: Json | undefined): Call {
         name: "request_permissions",
         type: "user_interaction",
         args: {
-          ...((str(item.prompt) ?? str(item.reason)) && {
-            reason: str(item.prompt) ?? str(item.reason),
+          ...((str(item.reason) || str(item.prompt)) && {
+            reason: str(item.reason) || str(item.prompt),
           }),
+          ...(str(item.reason) &&
+            str(item.prompt) &&
+            item.prompt !== item.reason && {
+              prompt: item.prompt,
+            }),
           kind: item.requestKind,
           ...(str(item.appName) && { app: item.appName }),
           ...(item.pushHooks !== undefined && { push_hooks: item.pushHooks }),
@@ -786,12 +791,23 @@ export function t3codeThread({
         )
         .map(({ item }) => item.runId),
     );
+    // T3 also writes a live answer as a user message. Only a reply starting another run stands alone.
+    const questions = new Map<string, unknown>();
+    for (const { item } of all)
+      if (item.type === "user_input_request" && str(item.requestId))
+        questions.set(`async-answer:${item.requestId}`, item.runId);
     const attempts = [...tables.attempts.values()];
     /** The stops left out below. */
     const left: Json[] = [];
     const visible = all.filter(({ item }) => {
       const run = tables.runs.get(item.runId);
       if (run?.status === "rolled_back") return false;
+      if (
+        item.type === "user_message" &&
+        questions.has(item.messageId) &&
+        questions.get(item.messageId) === item.runId
+      )
+        return false;
       if (PREPARATION.test(item.id) && item.status !== "failed") return false;
       if (
         run &&
@@ -963,7 +979,7 @@ export function t3codeThread({
     if (
       item.outputOmitted === true ||
       item.outputExpired === true ||
-      str(item.savedOutputPath) ||
+      item.savedOutputPath !== undefined ||
       output?.some((part) => part.text && REMOVED.test(part.text))
     )
       action.truncated_fields = { output: {} };
@@ -1030,6 +1046,8 @@ export function t3codeThread({
         };
       }
       case "compaction": {
+        if (goingOn(item) && item.status !== "idle")
+          return said("Compacting context");
         if (["failed", "cancelled", "interrupted"].includes(item.status))
           return {
             content: [],

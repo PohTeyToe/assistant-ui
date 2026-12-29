@@ -500,6 +500,40 @@ describe("t3code", () => {
     ]);
   });
 
+  it("shows a live answer once and keeps an answer that starts a later run", () => {
+    const question = item(1, "user_input_request", {
+      requestId: "r",
+      questions: [{ id: "pick", question: "Which fruit?" }],
+      questionAnswer: { requestId: "r", answers: { pick: "Plum" } },
+    });
+    const reply = prompt(2, "Which fruit?\nPlum", {
+      inputIntent: "steer",
+      messageId: "async-answer:r",
+    });
+    const live = fold([question, reply]);
+    expect(live.steps).toHaveLength(1);
+    expect(actionsOf(live.steps)[0]?.output).toEqual([
+      { type: "text", text: "Which fruit?\nPlum" },
+    ]);
+    const later = fold([question, { ...reply, runId: "run:2" }]);
+    expect(later.steps.map((s) => s.source)).toEqual(["agent", "user"]);
+    expect(fold([reply]).steps[0]?.source).toBe("user");
+  });
+
+  it("keeps the command and the explanation of a permission prompt", () => {
+    const ask = action([
+      item(1, "approval_request", {
+        requestKind: "command",
+        prompt: "wc -l fruit.txt",
+        reason: "Count the fruit?",
+      }),
+    ]);
+    expect(ask.arguments).toMatchObject({
+      prompt: "wc -l fruit.txt",
+      reason: "Count the fruit?",
+    });
+  });
+
   it("reads a stopped turn, with or without its run", () => {
     const items = [
       prompt(1, "Go"),
@@ -523,6 +557,22 @@ describe("t3code", () => {
       });
       expect(t.steps).toHaveLength(3);
     }
+  });
+
+  it("waits for compaction to finish before marking a replacement", () => {
+    const draft = item(1, "compaction", {
+      status: "running",
+      summary: "Discard this draft.",
+      completedAt: null,
+    });
+    const f = fold([draft]);
+    expect(f.steps[0]!.compaction).toBeUndefined();
+    f.line(
+      JSON.stringify({ ...draft, status: "failed", summary: undefined }),
+      2,
+    );
+    expect(f.steps[0]!.error?.code).toBe("compaction");
+    expect(f.steps[0]!.compaction).toBeUndefined();
   });
 
   it("reads errors, notices, notifications, compactions and handovers as system steps", () => {
