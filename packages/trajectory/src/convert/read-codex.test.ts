@@ -254,6 +254,14 @@ describe("readMessages on a Codex rollout", () => {
     expect(read(lines).messages[2]!.tokens).toBeUndefined();
   });
 
+  it("keeps older searches without ids distinct across pages", () => {
+    const search = (query: string) =>
+      item("web_search_call", { action: { type: "search", query } });
+    const lines = [search("one"), usage, search("two"), usage];
+    const messages = inPages(lines, 1);
+    expect(messages).toEqual(read(lines).messages);
+  });
+
   it("ends a page at the tip it is given", () => {
     const page = (tip: string) =>
       readMessages(format, entriesOf(LOG).toReversed(), { count: 9, tip });

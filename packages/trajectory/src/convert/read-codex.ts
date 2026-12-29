@@ -12,6 +12,8 @@ interface RolloutLine {
   /** A piece of the model's answer, or a message of its own; else it is read with the messages around it. */
   kind?: "answer" | "own";
   id?: string | undefined;
+  /** Older Codex omits a search's id. Give the fold a stable one in place of its page-local line number. */
+  search?: string;
   /** The answer above it is over. */
   ends?: boolean;
   /** A turn starts here. */
@@ -39,7 +41,7 @@ interface RolloutLine {
 const NEAR = 16 << 20;
 const CELL = /Script running with cell ID ([^\s"\\]+)/;
 
-function lineOf(text: string): RolloutLine | undefined {
+function lineOf({ text, at }: LogEntry): RolloutLine | undefined {
   let o: unknown;
   try {
     o = JSON.parse(text);
@@ -91,8 +93,11 @@ function lineOf(text: string): RolloutLine | undefined {
         : { time, kind: "own", id, ends: true };
     case "reasoning":
     case "local_shell_call":
-    case "web_search_call":
       return { time, kind: "answer", id };
+    case "web_search_call":
+      if (id) return { time, kind: "answer", id };
+      p.id = `@${at}.search`;
+      return { time, kind: "answer", search: toJson(o) };
     case "custom_tool_call":
       return {
         time,
@@ -186,7 +191,7 @@ export const pickRollout: LogFormat["pick"] = (lines, { count, tip }) => {
   for (const entry of lines) {
     if (above) far += entry.text.length;
     if (far > NEAR) break;
-    const line = lineOf(entry.text);
+    const line = lineOf(entry);
     if (!line) continue;
     if (line.base) {
       above ??= { at: line.base.at, line: "", log: line.base.log };
@@ -225,7 +230,7 @@ export const pickRollout: LogFormat["pick"] = (lines, { count, tip }) => {
       }
       if (last !== undefined) messages++;
     }
-    picked.push({ ...entry, id, line });
+    picked.push({ ...entry, text: line.search ?? entry.text, id, line });
     if (line.kind) {
       top = picked.length - 1;
       open = line.kind === "answer";
