@@ -155,6 +155,36 @@ function create(document: Document, view: View): Drawn {
   return { view, outer, inner: node, children };
 }
 
+/** When code gets its colors, the one text node a selection was in becomes several. */
+function selectionInCode({ inner, children }: Drawn) {
+  const [plain] = children;
+  if (children.length !== 1 || plain?.view.tag !== "#text") return;
+  const selection = inner.ownerDocument!.getSelection?.();
+  if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return;
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  if (!anchorNode || !focusNode) return;
+  if (!inner.contains(anchorNode) && !inner.contains(focusNode)) return;
+  const value = plain.view.value;
+  const point = (node: Node, offset: number): [Node, number] => {
+    if (node === inner) offset = offset ? value.length : 0;
+    else if (node !== plain.inner) return [node, offset];
+    for (const child of children) {
+      const part = child.inner as Text;
+      if (offset <= part.length) return [part, offset];
+      offset -= part.length;
+    }
+    return [inner, children.length];
+  };
+  return () => {
+    if (children[0] === plain && children.length === 1) return;
+    if (!inner.textContent?.startsWith(value)) return;
+    selection.setBaseAndExtent(
+      ...point(anchorNode, anchorOffset),
+      ...point(focusNode, focusOffset),
+    );
+  };
+}
+
 /** Whether `drawn` became `view` in place. */
 function update(drawn: Drawn, view: View): boolean {
   const was = drawn.view;
@@ -162,7 +192,12 @@ function update(drawn: Drawn, view: View): boolean {
     if (!isElement(was) || was.tag !== view.tag) return false;
     if (was.element !== view.element) {
       setProperties(drawn.inner as HTMLElement, view.element);
+      const restore =
+        view.tag === "code" && view.element.data?.tokens
+          ? selectionInCode(drawn)
+          : undefined;
       reconcile(drawn.inner, drawn.children, childViews(view));
+      restore?.();
     }
   } else {
     if (isElement(was) || was.tag !== view.tag) return false;
@@ -170,9 +205,12 @@ function update(drawn: Drawn, view: View): boolean {
       return false;
     if (view.value === was.value) return true;
     const text = drawn.inner as Text;
-    // Appending keeps a selection inside the text, which setting it would drop.
+    // Closing a Markdown delimiter can move the end into a new element.
+    // Editing only the suffix keeps a selection in the unchanged text.
     if (view.value.startsWith(was.value))
       text.appendData(view.value.slice(was.value.length));
+    else if (was.value.startsWith(view.value))
+      text.deleteData(view.value.length, was.value.length - view.value.length);
     else text.data = view.value;
   }
   drawn.view = view;

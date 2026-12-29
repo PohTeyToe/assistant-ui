@@ -52,6 +52,19 @@ describe("<safe-hast>", () => {
     expect(node.textContent).toBe("let a");
   });
 
+  it("keeps a selection when a code block gets its colors", () => {
+    const code = element("code", {}, text("let a = 1"));
+    const node = draw(root(code));
+    const words = node.firstChild!.firstChild!;
+    const selection = window.getSelection()!;
+    selection.setBaseAndExtent(words, 5, words, 1);
+    node.tree = root({ ...code, data: { tokens: [0, 3, 2, 1, 1, 3] } });
+    expect(node.querySelector("span")?.textContent).toBe("let");
+    expect(selection.toString()).toBe("et a");
+    expect(selection.anchorNode?.textContent).toBe("a");
+    expect(selection.focusOffset).toBe(1);
+  });
+
   it("draws what it doesn't know as its text, and takes no property but its own", () => {
     const node = draw(
       root(
@@ -119,6 +132,8 @@ describe("<safe-hast>", () => {
     const node = draw(first);
     const [title, words] = node.children;
     const word = words!.firstChild!;
+    const selection = window.getSelection()!;
+    selection.setBaseAndExtent(word, 0, word, 3);
     const grown = prose("# Title\n\nOne two\n\n- three");
     node.tree = {
       ...grown,
@@ -129,6 +144,11 @@ describe("<safe-hast>", () => {
     expect(node.innerHTML).toBe(
       "<h1>Title</h1><p>One two</p><ul><li>three</li></ul>",
     );
+    expect(selection.toString()).toBe("One");
+    node.tree = prose("# Title\n\nOne two **three");
+    node.tree = prose("# Title\n\nOne two **three**");
+    expect(node.querySelector("strong")?.textContent).toBe("three");
+    expect(selection.toString()).toBe("One");
     node.tree = prose("Other");
     expect(node.innerHTML).toBe("<p>Other</p>");
   });
