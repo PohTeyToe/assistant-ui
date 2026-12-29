@@ -93,6 +93,7 @@ function setAttribute(node: Element, name: string, value: string | undefined) {
 }
 
 const ALIGNS = new Set(["left", "center", "right"]);
+const PLAIN = /^language-(text|txt|plain|plaintext|markdown|md)$/;
 
 /** The only properties SafeHast's elements have, each set by its name here. */
 function setProperties(node: HTMLElement, element: SafeElement) {
@@ -111,6 +112,16 @@ function setProperties(node: HTMLElement, element: SafeElement) {
         "start",
         Number.isInteger(start) ? String(start) : undefined,
       );
+      break;
+    }
+    case "pre": {
+      // Code reads left to right in any chat, plain text as its words do.
+      const [code] = element.children ?? [];
+      const name =
+        code?.type === "element" && code.tagName === "code"
+          ? code.properties?.className?.[0]
+          : undefined;
+      node.dir = !name || PLAIN.test(name) ? "auto" : "ltr";
       break;
     }
     case "th":
@@ -142,6 +153,7 @@ function create(document: Document, view: View): Drawn {
   } else if (view.tag === "pre") {
     // Focusable, so the keyboard can scroll it.
     node.tabIndex = 0;
+    node.style.textAlign = "start";
     node.style.overflowX = "auto";
     node.style.color = tokenColor(0);
   } else if (view.tag === "table") {

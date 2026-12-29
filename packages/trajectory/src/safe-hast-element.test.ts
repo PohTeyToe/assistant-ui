@@ -55,6 +55,15 @@ describe("<safe-hast>", () => {
     expect(node.textContent).toBe("let a");
   });
 
+  it("reads code left to right and plain text as its words do, in any chat", () => {
+    const node = draw(prose("```ts\n// جاهز\nrun();\n```"));
+    expect(node.querySelector("pre")!.dir).toBe("ltr");
+    node.tree = prose("```\nجاهز.\n```");
+    expect(node.querySelector("pre")!.dir).toBe("auto");
+    node.tree = prose("```ts\nrun();\n```");
+    expect(node.querySelector("pre")!.dir).toBe("ltr");
+  });
+
   it("keeps a selection when a code block gets its colors", () => {
     const code = element("code", {}, text("let a = 1"));
     const node = draw(root(code));
