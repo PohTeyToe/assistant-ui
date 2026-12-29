@@ -146,6 +146,7 @@ function create(document: Document, view: View): Drawn {
     node.style.color = tokenColor(0);
   } else if (view.tag === "table") {
     outer = document.createElement("div");
+    outer.tabIndex = 0;
     outer.style.overflowX = "auto";
     outer.append(node);
   }

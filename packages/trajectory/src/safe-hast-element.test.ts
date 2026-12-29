@@ -35,9 +35,12 @@ describe("<safe-hast>", () => {
     expect(node.innerHTML).toBe(
       "<p>Fix <strong>it</strong></p>" +
         '<ol start="3"><li>one</li><li>two</li></ol>' +
-        '<div style="overflow-x: auto;"><table><thead><tr><th style="text-align: center;">a</th></tr></thead>' +
+        '<div tabindex="0" style="overflow-x: auto;"><table><thead><tr><th style="text-align: center;">a</th></tr></thead>' +
         '<tbody><tr><td style="text-align: center;">b</td></tr></tbody></table></div>',
     );
+    const box = node.querySelector("table")!.parentElement!;
+    box.focus();
+    expect(document.activeElement).toBe(box);
   });
 
   it("colors code by its tokens' classes", () => {
