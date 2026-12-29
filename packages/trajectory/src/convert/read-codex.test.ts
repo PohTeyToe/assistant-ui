@@ -223,6 +223,22 @@ describe("readMessages on a Codex rollout", () => {
     expect(inPages(lines, 1)[0]!.status).toBe("interrupted");
   });
 
+  it("uses the model of the call after a switch within a turn", () => {
+    const lines = [
+      model("gpt-6"),
+      says("a1", "assistant", "Starting"),
+      usage,
+      says("a2", "assistant", "Done"),
+      line("token_usage_record", { model: "gpt-6-mini" }),
+      usage,
+    ];
+    expect(read(lines).messages.map((m) => m.model)).toEqual([
+      "gpt-6",
+      "gpt-6-mini",
+    ]);
+    expect(inPages(lines, 1)).toEqual(read(lines).messages);
+  });
+
   it("ends a page at the tip it is given", () => {
     const page = (tip: string) =>
       readMessages(format, entriesOf(LOG).toReversed(), { count: 9, tip });

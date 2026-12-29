@@ -19,7 +19,7 @@
 //   response_item *_output           the output and end of the action with that call_id
 //   event_msg item_completed         what a script (the custom_tool_call `exec`, which newer Codex runs its tools from)
 //                                    ran: the command, patch or MCP call, shown in the script's place (addCall)
-//   token_usage_record               the model a model call ran with, where no turn_context said it
+//   token_usage_record               the model of this call, which can change within a turn
 //   event_msg task_started, turn_started   a turn's start
 //   event_msg token_count            ends a model call: its step's metrics (last_token_usage; input counts the cached)
 //   event_msg task_complete, turn_aborted   the turn's end: its last agent step completed, or cancelled
@@ -530,7 +530,7 @@ export function codexFold({ path, session }: CodexFoldOptions): LogFold {
     }
     if (o.type === "token_usage_record") {
       const name = str(p.model);
-      if (open && !open.model && name) {
+      if (open && name && open.model?.name !== name) {
         open.model = { name, provider: "openai" };
         changed.add(open);
       }
