@@ -80,6 +80,22 @@ export const num = (v: unknown): number | undefined =>
 const CONTEXT =
   /^\s*(<environment_context>|<user_instructions>|# AGENTS\.md instructions|<turn_aborted>|<subagent_notification>)/;
 
+/** Per-response usage, also reported as the last usage in a token count. */
+function metricsOf(u: Json) {
+  const [input, output, cached, reasoning] = [
+    num(u.input_tokens),
+    num(u.output_tokens),
+    num(u.cached_input_tokens),
+    num(u.reasoning_output_tokens),
+  ];
+  return {
+    ...(input !== undefined && { input_tokens: input }),
+    ...(output !== undefined && { output_tokens: output }),
+    ...(cached && { cache_read_tokens: cached }),
+    ...(reasoning && { reasoning_tokens: reasoning }),
+  };
+}
+
 /** A message's content items as parts: text, and images by their URL. */
 function partsOf(content: unknown): OutputContentPart[] {
   if (typeof content === "string")
@@ -529,6 +545,11 @@ export function codexFold({ path, session }: CodexFoldOptions): LogFold {
       return;
     }
     if (o.type === "token_usage_record") {
+      // Codex can write a tool's output, closing the step, before its token count.
+      if (open && isObj(p.usage)) {
+        open.metrics = metricsOf(p.usage);
+        changed.add(open);
+      }
       const name = str(p.model);
       if (open && name && open.model?.name !== name) {
         open.model = { name, provider: "openai" };
@@ -557,18 +578,7 @@ export function codexFold({ path, session }: CodexFoldOptions): LogFold {
             ? p.info.last_token_usage
             : undefined;
         if (!open || !u) return;
-        const [input, output, cached, reasoning] = [
-          num(u.input_tokens),
-          num(u.output_tokens),
-          num(u.cached_input_tokens),
-          num(u.reasoning_output_tokens),
-        ];
-        open.metrics = {
-          ...(input !== undefined && { input_tokens: input }),
-          ...(output !== undefined && { output_tokens: output }),
-          ...(cached && { cache_read_tokens: cached }),
-          ...(reasoning && { reasoning_tokens: reasoning }),
-        };
+        open.metrics = metricsOf(u);
         touch(open, at);
         open = undefined;
       } else if (p.type === "task_started" || p.type === "turn_started") {

@@ -239,6 +239,21 @@ describe("readMessages on a Codex rollout", () => {
     expect(inPages(lines, 1)).toEqual(read(lines).messages);
   });
 
+  it("keeps a tool call's usage when the output precedes the token count", () => {
+    const lines = [
+      ...ANSWERING,
+      line("token_usage_record", {
+        model: "gpt-6",
+        usage: { input_tokens: 7, output_tokens: 5 },
+      }),
+      item("function_call_output", { call_id: "c1", output: "a.ts" }),
+      usage,
+      says("a1", "assistant", "One file"),
+    ];
+    expect(inPages(lines, 1)[1]!.tokens).toEqual({ input: 7, output: 5 });
+    expect(read(lines).messages[2]!.tokens).toBeUndefined();
+  });
+
   it("ends a page at the tip it is given", () => {
     const page = (tip: string) =>
       readMessages(format, entriesOf(LOG).toReversed(), { count: 9, tip });
