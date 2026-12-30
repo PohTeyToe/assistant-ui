@@ -316,6 +316,14 @@ const firstStrongDir = (node: HastNode): "ltr" | "rtl" | undefined => {
     return undefined;
   }
   for (const child of node.children ?? []) {
+    // Prose skips inline code with its own dir. A fence or a code-only
+    // tight item has no separate paragraph to align with.
+    if (
+      child.tagName === "code" &&
+      node.tagName !== "pre" &&
+      !(node.tagName === "li" && node.children?.length === 1)
+    )
+      continue;
     const dir = firstStrongDir(child);
     if (dir) return dir;
   }
