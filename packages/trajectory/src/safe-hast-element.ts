@@ -173,6 +173,9 @@ function update(drawn: Drawn, view: View): boolean {
     const old = text.data;
     let keep = view.value.startsWith(old) ? old.length : 0;
     while (old.charCodeAt(keep) === view.value.charCodeAt(keep)) keep++;
+    // Chromium doesn't reshape the letter before a cut, so Arabic is set anew.
+    if (keep < old.length && /\p{Script=Arabic}/u.test(old.charAt(keep - 1)))
+      keep = 0;
     text.replaceData(keep, old.length - keep, view.value.slice(keep));
   }
   drawn.view = view;

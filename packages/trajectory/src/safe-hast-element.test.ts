@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { defineSafeHast } from "./safe-hast-element.ts";
 import { safeUrl, type SafeHast, type SafeNode } from "./safe-hast.ts";
 import { proseOf } from "./tree/markdown.ts";
@@ -141,6 +141,15 @@ describe("<safe-hast>", () => {
     expect(selection.toString()).toBe("One");
     node.tree = prose("Other");
     expect(node.innerHTML).toBe("<p>Other</p>");
+  });
+
+  it("sets Arabic anew when bold closes inside a word, so its letters join", () => {
+    const node = draw(prose("هذا ال**كتاب"));
+    const text = node.querySelector("p")!.firstChild as Text;
+    const replaceData = vi.spyOn(text, "replaceData");
+    node.tree = prose("هذا ال**كتاب**");
+    expect(node.textContent).toBe("هذا الكتاب");
+    expect(replaceData).toHaveBeenCalledWith(0, 12, "هذا ال");
   });
 
   it.each(["One two three", "One **two**"])(
